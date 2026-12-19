@@ -1,5 +1,7 @@
 package ru.homepharmacy
 
+import android.content.Intent
+import androidx.compose.runtime.*
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -14,8 +16,16 @@ import ru.homepharmacy.ui.AppTheme
 import ru.homepharmacy.ui.LoginScreen
 
 class MainActivity : ComponentActivity() {
+    private var target by mutableStateOf<Intent?>(null)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        target = intent
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) target = intent
         enableEdgeToEdge()
         // Сервер работает на компьютере в локальной сети. С Android 17 на это нужно разрешение пользователя.
         if (Build.VERSION.SDK_INT >= 37 &&
@@ -28,7 +38,17 @@ class MainActivity : ComponentActivity() {
             AppTheme {
                 // нет токена — показываем вход, есть — основное приложение
                 val token by tokenStore.token.collectAsStateWithLifecycle()
-                if (token == null) LoginScreen() else AppNavigation()
+                LaunchedEffect(token) {
+                    if (token == null) {
+                        target = null
+                        Expiry.stop(applicationContext)
+                    } else {
+                        Expiry.schedule(applicationContext)
+                    }
+                }
+                if (token == null) LoginScreen() else {
+                    AppNavigation(target) { target = null }
+                }
             }
         }
     }

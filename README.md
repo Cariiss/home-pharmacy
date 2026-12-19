@@ -4,6 +4,7 @@
 
 - `backend/` — REST API (Python, FastAPI, SQLAlchemy, PostgreSQL)
 - `docs/` — ER-диаграмма и материалы отчёта
-- запуск сервера — см. [DEPLOY.md](DEPLOY.md)
+- `android/` — приложение и фоновые уведомления о сроках годности
+- запуск всего проекта на macOS — `./start.sh` после настройки по [DEPLOY.md](DEPLOY.md)
 
 Ветки: `main` — стабильная версия, `develop` — разработка, `feature/*` — отдельные функции (PR в `develop` после ревью).

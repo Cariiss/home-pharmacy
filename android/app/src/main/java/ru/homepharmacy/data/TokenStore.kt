@@ -25,5 +25,6 @@ class TokenStore(private val context: Context) {
     suspend fun clear() {
         context.dataStore.edit { it.remove(TOKEN) }
         current.value = null
+        ru.homepharmacy.Expiry.stop(context)
     }
 }

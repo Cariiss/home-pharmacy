@@ -8,9 +8,18 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 
 @Composable
-fun AppNavigation() {
+fun AppNavigation(target: android.content.Intent?, consumed: () -> Unit) {
     val nav = rememberNavController()
     val idArg = listOf(navArgument("id") { type = NavType.IntType })
+
+    androidx.compose.runtime.LaunchedEffect(target) {
+        val id = target?.getIntExtra(ru.homepharmacy.Expiry.PACKAGE, 0) ?: 0
+        if (id > 0) nav.navigate("package/$id") {
+            popUpTo("packages")
+            launchSingleTop = true
+        }
+        consumed()
+    }
 
     NavHost(nav, startDestination = "packages") {
         composable("packages") {

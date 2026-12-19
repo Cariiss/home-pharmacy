@@ -92,6 +92,7 @@ class PackageFormViewModel(app: Application, saved: SavedStateHandle) : AndroidV
                 } else {
                     api.addPackage(PackageRequest(medicineId!!, date.toString(), quantity.trim().toInt(), place))
                 }
+                ru.homepharmacy.Expiry.schedule(getApplication())
                 saved = true
             } catch (e: Exception) {
                 error = errorMessage(e)

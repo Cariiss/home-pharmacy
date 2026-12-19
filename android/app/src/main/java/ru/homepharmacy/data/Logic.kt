@@ -31,3 +31,7 @@ fun validatePackage(medicineId: Int?, date: LocalDate?, quantity: String): Strin
         else -> null
     }
 }
+
+// У одной упаковки может быть только одно предупреждение за московский день.
+fun shouldNotify(item: PackageItem, threshold: Int, alreadySent: Boolean) =
+    !alreadySent && item.status == "expiring" && item.daysLeft in 0..threshold
