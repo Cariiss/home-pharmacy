@@ -28,6 +28,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import ru.homepharmacy.App
 import ru.homepharmacy.Expiry
@@ -42,6 +43,10 @@ class PackageDetailViewModel(app: Application, saved: SavedStateHandle) : Androi
 
     var item by mutableStateOf<PackageItem?>(null)
     var error by mutableStateOf<String?>(null)
+    var deleting by mutableStateOf(false)
+        private set
+    var deleteError by mutableStateOf<String?>(null)
+        private set
     var deleted by mutableStateOf(false)
 
     fun load() {
@@ -56,14 +61,21 @@ class PackageDetailViewModel(app: Application, saved: SavedStateHandle) : Androi
     }
 
     fun delete() {
+        if (deleting || deleted) return
+        deleting = true
+        deleteError = null
         viewModelScope.launch {
             try {
                 Expiry.deletePackage(id, api::deletePackage) { packageId ->
                     getApplication<App>().getSystemService(NotificationManager::class.java).cancel(packageId)
                 }
                 deleted = true
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                error = errorMessage(e)
+                deleteError = errorMessage(e)
+            } finally {
+                deleting = false
             }
         }
     }
@@ -88,9 +100,18 @@ fun PackageDetailScreen(onBack: () -> Unit, onEdit: (Int) -> Unit, vm: PackageDe
                 Field("Срок годности", formatDate(item.expiryDate))
                 Field("Количество", item.quantity.toString())
                 Field("Где лежит", item.location ?: "не указано")
+                vm.deleteError?.let {
+                    Text("Не удалось подтвердить удаление. $it", color = MaterialTheme.colorScheme.error)
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Button(onClick = { onEdit(item.id) }) { Text("Изменить") }
-                    OutlinedButton(onClick = { askDelete = true }) { Text("Удалить") }
+                    Button(enabled = !vm.deleting, onClick = { onEdit(item.id) }) { Text("Изменить") }
+                    OutlinedButton(enabled = !vm.deleting, onClick = { askDelete = true }) {
+                        Text(when {
+                            vm.deleting -> "Удаление…"
+                            vm.deleteError != null -> "Повторить удаление"
+                            else -> "Удалить"
+                        })
+                    }
                 }
             }
         }

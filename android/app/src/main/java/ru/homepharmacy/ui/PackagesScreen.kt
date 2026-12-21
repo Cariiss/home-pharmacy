@@ -44,10 +44,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import ru.homepharmacy.App
 import ru.homepharmacy.data.PackageItem
 import ru.homepharmacy.data.errorMessage
@@ -63,18 +64,32 @@ class PackagesViewModel(app: Application) : AndroidViewModel(app) {
     var loading by mutableStateOf(false)
     var error by mutableStateOf<String?>(null)
 
-    fun load() {
-        viewModelScope.launch {
-            loading = true
-            error = null
-            try {
-                items = api.packages(filter, query.trim().ifBlank { null })
-            } catch (e: Exception) {
-                error = errorMessage(e)
-            }
+    var retry by mutableStateOf(0)
+        private set
+
+    fun retryLoad() { retry++ }
+
+    suspend fun load() {
+        loading = true
+        error = null
+        try {
+            items = loadPackages { api.packages(filter, query.trim().ifBlank { null }) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            currentCoroutineContext().ensureActive()
+            error = errorMessage(e)
+        } finally {
             loading = false
         }
     }
+}
+
+// Даже если запрос вернул данные после отмены, устаревший ответ не попадёт в список.
+internal suspend fun loadPackages(request: suspend () -> List<PackageItem>): List<PackageItem> {
+    val result = request()
+    currentCoroutineContext().ensureActive()
+    return result
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -87,7 +102,7 @@ fun PackagesScreen(
     vm: PackagesViewModel = viewModel(),
 ) {
     // загружаем при открытии экрана и при смене поиска или фильтра (с небольшой паузой при наборе)
-    LaunchedEffect(vm.query, vm.filter) {
+    LaunchedEffect(vm.query, vm.filter, vm.retry) {
         delay(300)
         vm.load()
     }
@@ -123,7 +138,7 @@ fun PackagesScreen(
 
             val error = vm.error
             when {
-                error != null -> ErrorWithRetry(error, vm::load)
+                error != null -> ErrorWithRetry(error, vm::retryLoad)
                 vm.loading && vm.items.isEmpty() ->
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 vm.items.isEmpty() -> EmptyList(searching = vm.query.isNotBlank() || vm.filter != null, onAdd = onAdd)

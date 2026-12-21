@@ -81,7 +81,7 @@ class PackageFormViewModel(app: Application, saved: SavedStateHandle) : AndroidV
     }
 
     fun save() {
-        error = validatePackage(medicineId, date, quantity)
+        error = validatePackage(medicineId, date, quantity, location)
         if (error != null) return
         val place = location.trim().ifBlank { null }
         viewModelScope.launch {

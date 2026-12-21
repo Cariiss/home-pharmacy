@@ -21,13 +21,15 @@ fun validateLogin(email: String, password: String): String? = when {
     else -> null
 }
 
-fun validatePackage(medicineId: Int?, date: LocalDate?, quantity: String): String? {
+fun validatePackage(medicineId: Int?, date: LocalDate?, quantity: String, location: String = ""): String? {
+    val place = location.trim()
     val number = quantity.trim().toIntOrNull()
     return when {
         medicineId == null -> "Выберите препарат"
         date == null -> "Укажите срок годности"
         number == null -> "Количество — целое число"
         number !in 1..10000 -> "Количество — от 1 до 10 000"
+        place.codePointCount(0, place.length) > 100 -> "Место хранения — не больше 100 символов"
         else -> null
     }
 }

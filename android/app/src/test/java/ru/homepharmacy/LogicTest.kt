@@ -3,6 +3,11 @@ package ru.homepharmacy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import org.junit.Assert.assertTrue
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import ru.homepharmacy.ui.loadPackages
 import ru.homepharmacy.data.detailFromBody
 import ru.homepharmacy.data.formatDate
 import ru.homepharmacy.data.statusText
@@ -48,5 +53,29 @@ class LogicTest {
         assertEquals("Количество — от 1 до 10 000", validatePackage(1, date, "0"))
         assertEquals("Количество — от 1 до 10 000", validatePackage(1, date, "10001"))
         assertNull(validatePackage(1, date, " 5 "))
+    }
+
+    @Test
+    fun locationUsesTrimmedUnicodeLength() {
+        val date = LocalDate.of(2027, 1, 1)
+        assertNull(validatePackage(1, date, "1", "   "))
+        assertNull(validatePackage(1, date, "1", " " + "📦".repeat(100) + " "))
+        assertEquals("Место хранения — не больше 100 символов",
+            validatePackage(1, date, "1", "а".repeat(101)))
+    }
+
+    @Test
+    fun cancelledSearchCannotPublishLateResponse() = runBlocking {
+        var published = false
+        val oldSearch = launch {
+            loadPackages {
+                cancel()
+                emptyList()
+            }
+            published = true
+        }
+        oldSearch.join()
+        assertTrue(oldSearch.isCancelled && !published)
+        assertTrue(loadPackages { emptyList() }.isEmpty())
     }
 }
