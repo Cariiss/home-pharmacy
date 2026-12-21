@@ -1,6 +1,7 @@
 package ru.homepharmacy.ui
 
 import android.app.Application
+import android.app.NotificationManager
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -29,6 +30,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
 import ru.homepharmacy.App
+import ru.homepharmacy.Expiry
 import ru.homepharmacy.data.PackageItem
 import ru.homepharmacy.data.errorMessage
 import ru.homepharmacy.data.formatDate
@@ -56,7 +58,9 @@ class PackageDetailViewModel(app: Application, saved: SavedStateHandle) : Androi
     fun delete() {
         viewModelScope.launch {
             try {
-                api.deletePackage(id)
+                Expiry.deletePackage(id, api::deletePackage) { packageId ->
+                    getApplication<App>().getSystemService(NotificationManager::class.java).cancel(packageId)
+                }
                 deleted = true
             } catch (e: Exception) {
                 error = errorMessage(e)

@@ -18,6 +18,19 @@ object Expiry {
     private const val NOW = 902
     const val PACKAGE = "expiry_package"
 
+    // Удаление и публикация уведомлений выполняются на главном потоке.
+    private var deletionVersion = 0L
+
+    internal suspend fun deletePackage(
+        id: Int,
+        delete: suspend (Int) -> Unit,
+        cancelNotification: (Int) -> Unit
+    ) {
+        delete(id)
+        deletionVersion++
+        cancelNotification(id)
+    }
+
     fun allowed(context: Context): Boolean {
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel(
@@ -52,7 +65,13 @@ object Expiry {
         val settings = app.api.settings()
         if (!settings.notificationsEnabled || token != app.tokenStore.token.value) return
         val user = app.api.me().id
-        val items = app.api.packages("expiring", null)
+        // Если за время запроса удалили упаковку, перечитываем список.
+        var version: Long
+        var items: List<PackageItem>
+        do {
+            version = deletionVersion
+            items = app.api.packages("expiring", null)
+        } while (version != deletionVersion && token == app.tokenStore.token.value)
         if (token != app.tokenStore.token.value || !allowed(app)) return
 
         // Обе задачи выполняют этот участок на главном потоке без приостановки.
